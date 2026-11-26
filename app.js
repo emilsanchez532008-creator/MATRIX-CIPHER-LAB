@@ -315,6 +315,7 @@ function updateMessageLimit() {
     }
     byId("enc-limit-label").textContent = `máximo ${limit} caracteres`;
     updateMessageCounter(false);
+    updateEncryptionPreview();
 }
 
 function updateMessageCounter(rejected) {
@@ -480,6 +481,45 @@ function scrambleReveal(element, finalText, duration = 1720) {
         }
     };
     animate();
+}
+
+function renderLetterMatrix(containerId, text, dimension, order) {
+    const matrix = byId(containerId);
+    const characters = Array.from(text);
+    matrix.replaceChildren();
+    matrix.style.gridTemplateColumns = `repeat(${dimension}, minmax(0, 1fr))`;
+    const columnMajor = order === "column";
+    matrix.setAttribute(
+        "aria-label",
+        `Texto acomodado en una matriz de ${dimension} por ${dimension}; ${
+            columnMajor ? "lectura de arriba abajo por columnas" : "lectura de izquierda a derecha por filas"
+        }.`
+    );
+
+    for (let row = 0; row < dimension; row += 1) {
+        const rowElement = document.createElement("div");
+        rowElement.setAttribute("role", "row");
+        for (let col = 0; col < dimension; col += 1) {
+            const characterIndex = columnMajor ? col * dimension + row : row * dimension + col;
+            const character = characters[characterIndex] || "";
+            const cell = document.createElement("span");
+            cell.className = `letter-cell${character ? "" : " letter-cell-padding"}`;
+            cell.setAttribute("role", "gridcell");
+            cell.setAttribute(
+                "aria-label",
+                `Fila ${row + 1}, columna ${col + 1}: ${character === " " ? "espacio" : character || "relleno"}`
+            );
+            cell.textContent = character === " " ? "␣" : character;
+            rowElement.appendChild(cell);
+        }
+        matrix.appendChild(rowElement);
+    }
+}
+
+function updateEncryptionPreview() {
+    const text = byId("enc-text").value;
+    byId("enc-preview").hidden = text.length === 0;
+    renderLetterMatrix("enc-preview-grid", text, getDimension("enc"), "row");
 }
 
 function createStep(title, content) {
@@ -775,7 +815,7 @@ async function decryptMessage() {
     void byId("dec-results").offsetWidth;
     byId("dec-results").classList.add("result-arrive");
     scrambleReveal(byId("dec-final-text"), lastDecryptedText || "(mensaje vacío)");
-    scrambleReveal(byId("dec-result-note"), `Valores recuperados: [${values.join(", ")}]`);
+    renderLetterMatrix("dec-letter-matrix", lastDecryptedText, dimension, "row");
     byId("dec-process").hidden = true;
     byId("dec-process-toggle").textContent = "🔍 Mostrar proceso paso a paso";
     byId("dec-process-toggle").setAttribute("aria-expanded", "false");
@@ -1002,6 +1042,7 @@ byId("enc-text").addEventListener("input", (event) => {
     };
     event.target.value = result.value.slice(0, limit);
     updateMessageCounter(result.rejected || truncated);
+    updateEncryptionPreview();
 });
 byId("encrypt-button").addEventListener("click", encryptMessage);
 byId("decrypt-button").addEventListener("click", decryptMessage);
@@ -1014,12 +1055,12 @@ byId("copy-result").addEventListener("click", async () => {
         button.classList.add("copied");
         clearTimeout(copyResetTimer);
         copyResetTimer = setTimeout(() => {
-            button.textContent = "⧉ Copiar resultado";
+            button.textContent = "⧉ Copiar texto en línea";
             button.classList.remove("copied");
         }, 1800);
         byId("dec-copy-status").className = "inline-status status-success";
-        byId("dec-copy-status").textContent = "✓ Mensaje copiado al portapapeles.";
-        showToast("Mensaje copiado al portapapeles.", "success");
+        byId("dec-copy-status").textContent = "✓ Texto en línea copiado al portapapeles.";
+        showToast("Texto en línea copiado al portapapeles.", "success");
     } catch (error) {
         byId("dec-copy-status").className = "inline-status status-error";
         byId("dec-copy-status").textContent = "No se pudo acceder al portapapeles. Selecciona y copia el mensaje manualmente.";
