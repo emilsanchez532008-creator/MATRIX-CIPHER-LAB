@@ -516,6 +516,23 @@ function renderLetterMatrix(containerId, text, dimension, order) {
     }
 }
 
+function readRecoveredText(matrix, order, length, lowercase) {
+    const characters = [];
+    const dimension = matrix.length;
+    for (let outer = 0; outer < dimension; outer += 1) {
+        for (let inner = 0; inner < dimension; inner += 1) {
+            const row = order === "column" ? inner : outer;
+            const col = order === "column" ? outer : inner;
+            const index = row * dimension + col;
+            if (index >= length) continue;
+            const value = matrix[row][col];
+            const character = value === 0 ? " " : NUM_TO_CHAR[value];
+            characters.push(lowercase && lowercase[index] ? character.toLowerCase() : character);
+        }
+    }
+    return characters.join("");
+}
+
 function updateEncryptionPreview() {
     const text = byId("enc-text").value;
     byId("enc-preview").hidden = text.length === 0;
@@ -815,6 +832,8 @@ async function decryptMessage() {
     void byId("dec-results").offsetWidth;
     byId("dec-results").classList.add("result-arrive");
     scrambleReveal(byId("dec-final-text"), lastDecryptedText || "(mensaje vacío)");
+    const columnText = readRecoveredText(recovered, "column", values.length, lowercase);
+    scrambleReveal(byId("dec-column-text"), columnText || "(mensaje vacío)");
     renderLetterMatrix("dec-letter-matrix", lastDecryptedText, dimension, "row");
     byId("dec-process").hidden = true;
     byId("dec-process-toggle").textContent = "🔍 Mostrar proceso paso a paso";
